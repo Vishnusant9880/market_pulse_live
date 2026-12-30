@@ -12,6 +12,12 @@ h1{font-size:29px;margin:0 0 5px}.subtitle{color:var(--muted)}.top{display:flex;
 .kicker{font-size:11px;color:var(--muted);letter-spacing:.7px}.price{font-size:25px;font-weight:800;margin:8px 0 2px;font-variant-numeric:tabular-nums}
 .up{color:var(--green)}.down{color:var(--red)}.section{display:flex;justify-content:space-between;align-items:center;margin:27px 0 12px}.section h2{font-size:16px;margin:0}
 button{background:#1b2a40;color:var(--txt);border:1px solid #34445e;border-radius:8px;padding:8px 12px;cursor:pointer}button:hover{border-color:var(--blue)}
+.search-area{position:relative;max-width:650px;margin:18px 0 24px}
+.search-form{display:flex;gap:8px}.search-form input{flex:1;min-width:0;background:#0b1220;border:1px solid #34445e;border-radius:9px;padding:13px 14px;color:var(--txt);font:inherit;outline:none}
+.search-form input:focus{border-color:var(--blue)}.search-results{position:absolute;top:calc(100% + 7px);left:0;right:0;background:#111b2b;border:1px solid #34445e;border-radius:10px;z-index:10;max-height:340px;overflow:auto;box-shadow:0 18px 40px #0008}
+.search-result{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;text-decoration:none;color:var(--txt);border-bottom:1px solid #243147}
+.search-result:last-child{border-bottom:0}.search-result:hover{background:#1b2a40}.search-result small{color:var(--muted)}
+.stock-link{color:inherit;text-decoration:none}.stock-link:hover{color:var(--blue)}
 .tablebox{overflow:auto}.table{width:100%;border-collapse:collapse;white-space:nowrap}.table th{text-align:left;color:var(--muted);font-size:11px;padding:12px;border-bottom:1px solid var(--line)}.table td{padding:13px 12px;border-bottom:1px solid #1a2638;font-variant-numeric:tabular-nums}.table tr:last-child td{border:0}.right{text-align:right}
 .symbol{font-weight:750}.small{font-size:11px;color:var(--muted)}.status{font-size:12px;color:var(--muted);margin-top:10px}.error{color:var(--red)}
 .chartwrap{height:440px;overflow:hidden}.chartwrap iframe{width:100%;height:100%;border:0}
@@ -22,6 +28,13 @@ button{background:#1b2a40;color:var(--txt);border:1px solid #34445e;border-radiu
 <header><div class="brand">Market<span>Pulse</span></div><div class="pulse">● AUTO REFRESH · 30 SEC</div></header>
 <main>
 <div class="top"><div><div class="pulse">LIVE MARKET MONITOR</div><h1>Market overview</h1><div class="subtitle">India + global markets · free market data</div></div><div><button id="refresh">↻ Refresh now</button><div class="status" id="updated">Waiting for first data fetch…</div></div></div>
+<div class="search-area">
+ <form class="search-form" id="searchForm" autocomplete="off">
+  <input id="stockSearch" type="search" placeholder="Search stocks by company or ticker (e.g. TCS, Apple, Reliance)" aria-label="Search stocks">
+  <button type="submit">Search</button>
+ </form>
+ <div class="search-results" id="searchResults" hidden></div>
+</div>
 <div class="grid" id="indexCards">
  <div class="card"><div class="kicker">NIFTY 50</div><div class="price">Loading…</div></div>
  <div class="card"><div class="kicker">SENSEX</div><div class="price">Loading…</div></div>
@@ -45,7 +58,7 @@ function render(data){
    const x=q.find(v=>v.name===name);
    return `<div class="card"><div class="kicker">${name==='^GSPC'?'S&P 500':name}</div><div class="price">${x?'₹'.replace('₹',name==='^GSPC'?'$':'')+fmt(x.price):'—'}</div><div class="change ${x?(x.change_pct>=0?'up':'down'):''}">${x?`${sign(x.change_pct)}${fmt(x.change)} (${sign(x.change_pct)}${fmt(x.change_pct)}%)`:'No quote available'}</div></div>`;
  }).join('');
- document.getElementById('quotes').innerHTML=q.length?q.map(x=>`<tr><td><div class="symbol">${x.name}</div><div class="small">${x.symbol}</div></td><td>${fmt(x.price)}</td><td class="right ${x.change>=0?'up':'down'}">${sign(x.change)}${fmt(x.change)}</td><td class="right ${x.change_pct>=0?'up':'down'}">${sign(x.change_pct)}${fmt(x.change_pct)}%</td><td class="right">${Number(x.volume||0).toLocaleString('en-IN')}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">No quotes available yet. Try refresh during market hours.</td></tr>';
+ document.getElementById('quotes').innerHTML=q.length?q.map(x=>`<tr><td><a class="stock-link" href="/stock/${encodeURIComponent(x.symbol)}"><div class="symbol">${x.name}</div><div class="small">${x.symbol} · View stock page ↗</div></a></td><td>${fmt(x.price)}</td><td class="right ${x.change>=0?'up':'down'}">${sign(x.change)}${fmt(x.change)}</td><td class="right ${x.change_pct>=0?'up':'down'}">${sign(x.change_pct)}${fmt(x.change_pct)}%</td><td class="right">${Number(x.volume||0).toLocaleString('en-IN')}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">No quotes available yet. Try refresh during market hours.</td></tr>';
  document.getElementById('count').textContent=q.length+' symbols';
  document.getElementById('updated').textContent=data.updated_at?'Server fetch: '+new Date(data.updated_at).toLocaleTimeString():'Waiting for data';
  document.getElementById('message').innerHTML=data.error?'<span class="error">'+data.error+'</span>':'Data source: Yahoo Finance · polling every 30 seconds';
@@ -55,4 +68,31 @@ async function load(){try{const r=await fetch('/api/quotes',{cache:'no-store'});
 async function refresh(){const b=document.getElementById('refresh');b.disabled=true;b.textContent='Refreshing…';try{const r=await fetch('/api/refresh',{method:'POST'});render(await r.json())}catch(e){document.getElementById('message').textContent='Refresh failed: '+e}finally{b.disabled=false;b.textContent='↻ Refresh now'}}
 document.getElementById('refresh').addEventListener('click',refresh);
 load();setInterval(load,30000);
+
+const searchInput=document.getElementById('stockSearch');
+const searchResults=document.getElementById('searchResults');
+let searchTimer=null;
+function showSearch(items,error){
+ if(error){searchResults.innerHTML=`<div class="search-result">${error}</div>`;searchResults.hidden=false;return}
+ if(!items.length){searchResults.innerHTML='<div class="search-result">No matching stocks found.</div>';searchResults.hidden=false;return}
+ searchResults.innerHTML=items.map(x=>`<a class="search-result" href="/stock/${encodeURIComponent(x.symbol)}"><span><b>${x.name}</b><br><small>${x.symbol}</small></span><small>${x.exchange||x.type||''} ↗</small></a>`).join('');
+ searchResults.hidden=false;
+}
+searchInput.addEventListener('input',()=>{
+ clearTimeout(searchTimer);
+ const q=searchInput.value.trim();
+ if(!q){searchResults.hidden=true;return}
+ searchTimer=setTimeout(async()=>{
+  try{const r=await fetch('/api/search?q='+encodeURIComponent(q));const d=await r.json();showSearch(d.results||[],d.error)}
+  catch(e){showSearch([],'Search request failed. Please try again.')}
+ },350);
+});
+document.getElementById('searchForm').addEventListener('submit',async e=>{
+ e.preventDefault();clearTimeout(searchTimer);
+ const q=searchInput.value.trim();if(!q)return;
+ try{const r=await fetch('/api/search?q='+encodeURIComponent(q));const d=await r.json();showSearch(d.results||[],d.error)}
+ catch(e){showSearch([],'Search request failed. Please try again.')}
+});
+document.addEventListener('click',e=>{if(!e.target.closest('.search-area'))searchResults.hidden=true});
+
 </script></body></html>
