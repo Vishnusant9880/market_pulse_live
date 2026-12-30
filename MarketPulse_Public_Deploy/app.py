@@ -198,6 +198,39 @@ def stock_page(symbol):
         return render_template("stock.html", unavailable=True, symbol=symbol, stock=None, error=str(exc)), 200
 
 
+@app.route("/api/portfolio/prices")
+def portfolio_prices():
+    raw = (request.args.get("symbols") or "").split(",")
+    symbols = []
+    for item in raw[:30]:
+        symbol = item.strip().upper()
+        if symbol.endswith((".NS", ".BO")) and all(c.isalnum() or c in ".^-" for c in symbol):
+            if symbol not in symbols:
+                symbols.append(symbol)
+    if not symbols:
+        return jsonify({"prices": {}})
+    try:
+        data = yf.download(tickers=symbols, period="5d", interval="1d", group_by="ticker",
+                           auto_adjust=False, progress=False, threads=True, timeout=15)
+        prices = {}
+        for symbol in symbols:
+            try:
+                frame = data[symbol] if isinstance(data.columns, pd.MultiIndex) else data
+                frame = frame.dropna(subset=["Close"])
+                if not frame.empty:
+                    prices[symbol] = float(frame.iloc[-1]["Close"])
+            except Exception:
+                continue
+        return jsonify({"prices": prices})
+    except Exception as exc:
+        return jsonify({"prices": {}, "error": str(exc)}), 502
+
+
+@app.route("/portfolio")
+def portfolio_page():
+    return render_template("portfolio.html")
+
+
 if __name__ == "__main__":
     # Initial fetch before serving, then background refresh every 30 seconds.
     try:
