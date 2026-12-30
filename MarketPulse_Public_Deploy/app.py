@@ -231,6 +231,114 @@ def portfolio_page():
     return render_template("portfolio.html")
 
 
+# MarketPulse Discovery Centre: cached public-market research endpoints.
+DISCOVERY_UNIVERSE = {
+    "RELIANCE.NS": ("Reliance Industries", "Energy"),
+    "TCS.NS": ("Tata Consultancy Services", "IT"),
+    "HDFCBANK.NS": ("HDFC Bank", "Banking"),
+    "ICICIBANK.NS": ("ICICI Bank", "Banking"),
+    "INFY.NS": ("Infosys", "IT"),
+    "ITC.NS": ("ITC", "FMCG"),
+    "SBIN.NS": ("State Bank of India", "Banking"),
+    "BHARTIARTL.NS": ("Bharti Airtel", "Telecom"),
+    "LT.NS": ("Larsen & Toubro", "Industrials"),
+    "AXISBANK.NS": ("Axis Bank", "Banking"),
+    "KOTAKBANK.NS": ("Kotak Mahindra Bank", "Banking"),
+    "HINDUNILVR.NS": ("Hindustan Unilever", "FMCG"),
+    "BAJFINANCE.NS": ("Bajaj Finance", "Financial Services"),
+    "MARUTI.NS": ("Maruti Suzuki", "Automobile"),
+    "SUNPHARMA.NS": ("Sun Pharmaceutical", "Pharma"),
+    "TATAMOTORS.NS": ("Tata Motors", "Automobile"),
+    "TATASTEEL.NS": ("Tata Steel", "Metals"),
+    "NTPC.NS": ("NTPC", "Power"),
+    "POWERGRID.NS": ("Power Grid", "Power"),
+    "ONGC.NS": ("ONGC", "Energy"),
+    "WIPRO.NS": ("Wipro", "IT"),
+    "HCLTECH.NS": ("HCL Technologies", "IT"),
+    "TECHM.NS": ("Tech Mahindra", "IT"),
+    "ADANIENT.NS": ("Adani Enterprises", "Industrials"),
+    "ADANIPORTS.NS": ("Adani Ports", "Industrials"),
+    "TITAN.NS": ("Titan Company", "Consumer"),
+    "ASIANPAINT.NS": ("Asian Paints", "Consumer"),
+    "ULTRACEMCO.NS": ("UltraTech Cement", "Materials"),
+    "JSWSTEEL.NS": ("JSW Steel", "Metals"),
+    "COALINDIA.NS": ("Coal India", "Energy"),
+    "BAJAJFINSV.NS": ("Bajaj Finserv", "Financial Services"),
+    "DRREDDY.NS": ("Dr Reddy's Laboratories", "Pharma"),
+    "CIPLA.NS": ("Cipla", "Pharma"),
+    "EICHERMOT.NS": ("Eicher Motors", "Automobile"),
+    "GRASIM.NS": ("Grasim Industries", "Materials"),
+    "NESTLEIND.NS": ("Nestle India", "FMCG"),
+    "BRITANNIA.NS": ("Britannia Industries", "FMCG"),
+    "APOLLOHOSP.NS": ("Apollo Hospitals", "Healthcare"),
+    "INDUSINDBK.NS": ("IndusInd Bank", "Banking"),
+    "DIVISLAB.NS": ("Divi's Laboratories", "Pharma"),
+}
+
+_discovery_cache = {"at": 0, "rows": [], "error": None}
+_discovery_lock = threading.Lock()
+
+def fetch_discovery_rows():
+    symbols = list(DISCOVERY_UNIVERSE)
+    data = yf.download(tickers=symbols, period="5d", interval="1d", group_by="ticker",
+                       auto_adjust=False, progress=False, threads=True, timeout=25)
+    rows = []
+    for symbol, (name, sector) in DISCOVERY_UNIVERSE.items():
+        try:
+            frame = data[symbol] if isinstance(data.columns, pd.MultiIndex) else data
+            frame = frame.dropna(subset=["Close"])
+            if frame.empty:
+                continue
+            last = frame.iloc[-1]
+            prev = frame.iloc[-2]["Close"] if len(frame) > 1 else last["Open"]
+            price = float(last["Close"])
+            change = price - float(prev)
+            pct = change / float(prev) * 100 if float(prev) else 0
+            volume = int(last["Volume"]) if pd.notna(last["Volume"]) else 0
+            # Fundamentals are supplementary and can be unavailable/rate-limited.
+            info = {}
+            try:
+                info = yf.Ticker(symbol).get_info() or {}
+            except Exception:
+                pass
+            rows.append({
+                "symbol": symbol, "name": name, "sector": sector,
+                "price": price, "change": change, "change_pct": pct,
+                "volume": volume, "market_cap": info.get("marketCap"),
+                "pe": info.get("trailingPE"), "pb": info.get("priceToBook"),
+                "roe": info.get("returnOnEquity"), "roce": None,
+                "debt_equity": info.get("debtToEquity"),
+                "eps": info.get("trailingEps"),
+                "dividend_yield": info.get("dividendYield"),
+                "currency": "INR"
+            })
+        except Exception:
+            continue
+    return rows
+
+@app.route("/discover")
+def discovery_page():
+    return render_template("discover.html")
+
+@app.route("/api/discover")
+def discovery_data():
+    now = time.time()
+    with _discovery_lock:
+        if _discovery_cache["rows"] and now - _discovery_cache["at"] < 900:
+            return jsonify({"rows": _discovery_cache["rows"], "cached": True,
+                            "updated_at": _discovery_cache["at"], "error": _discovery_cache["error"]})
+    try:
+        rows = fetch_discovery_rows()
+        with _discovery_lock:
+            _discovery_cache.update({"rows": rows, "at": now, "error": None if rows else "Market data provider returned no rows."})
+        return jsonify({"rows": rows, "cached": False, "updated_at": now, "error": _discovery_cache["error"]})
+    except Exception as exc:
+        with _discovery_lock:
+            _discovery_cache["error"] = str(exc)
+            stale = _discovery_cache["rows"]
+        return jsonify({"rows": stale, "cached": True, "error": str(exc)}), 200
+
+
 if __name__ == "__main__":
     # Initial fetch before serving, then background refresh every 30 seconds.
     try:
