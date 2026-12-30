@@ -1,0 +1,31 @@
+MARKETPULSE PUBLIC DEPLOYMENT
+
+This project is prepared for Render.
+
+1. Create a GitHub account (if you do not have one) at https://github.com
+2. Create a NEW public or private repository named marketpulse-live.
+3. Upload the contents of this folder to the repository (app.py, requirements.txt,
+   render.yaml, templates/index.html, README.txt).
+4. Sign in to https://render.com using GitHub.
+5. Choose New + -> Blueprint (or New + -> Web Service if Blueprint is unavailable).
+6. Select your marketpulse-live repository.
+   - If using Blueprint, Render reads render.yaml automatically.
+   - If using Web Service manually:
+       Runtime: Python
+       Build command: pip install -r requirements.txt
+       Start command: gunicorn app:app --workers 1 --threads 8 --timeout 120
+       Plan: Free
+7. Deploy. Render will provide a public HTTPS URL such as
+   https://marketpulse-live.onrender.com
+   Share that URL with anyone.
+
+IMPORTANT:
+- You must complete the GitHub/Render sign-in and deployment yourself; no public URL
+  exists until Render has deployed the repository.
+- Render free services may sleep after inactivity and take time to wake up.
+- The current yfinance feed is unofficial and may be delayed, rate-limited, or
+  temporarily unavailable. The app refreshes when running; free hosting sleep can
+  interrupt refreshes.
+- Do not put broker passwords, API secrets, or private credentials in the repository.
+- The website is a personal/educational prototype, not a licensed market-data
+  redistribution service.
