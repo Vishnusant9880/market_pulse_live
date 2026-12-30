@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, request
 import yfinance as yf
 import pandas as pd
 from datetime import datetime, timezone
@@ -111,6 +111,92 @@ def refresh_now():
         return jsonify(cache)
     except Exception as exc:
         return jsonify({"quotes": [], "error": str(exc)}), 502
+
+
+def clean_search_result(item):
+    symbol = (item.get("symbol") or "").strip()
+    if not symbol:
+        return None
+    return {
+        "symbol": symbol,
+        "name": item.get("shortname") or item.get("longname") or symbol,
+        "exchange": item.get("exchDisp") or item.get("exchange") or "",
+        "type": item.get("quoteType") or ""
+    }
+
+@app.route("/api/search")
+def search_stocks():
+    query = (request.args.get("q") or "").strip()
+    if len(query) < 1:
+        return jsonify({"results": []})
+    try:
+        found = yf.Search(query, max_results=12, news_count=0).quotes or []
+        results = []
+        seen = set()
+        for item in found:
+            item = clean_search_result(item)
+            if item and item["symbol"] not in seen and item["type"] in ("EQUITY", "ETF", "INDEX", "MUTUALFUND"):
+                seen.add(item["symbol"])
+                results.append(item)
+        # Direct ticker fallback for an exact symbol that Yahoo search did not return.
+        if not results and len(query) <= 20 and " " not in query:
+            candidate = query.upper()
+            if "." not in candidate and not candidate.startswith("^"):
+                candidate += ".NS"
+            results.append({"symbol": candidate, "name": candidate, "exchange": "Direct symbol lookup", "type": "EQUITY"})
+        return jsonify({"results": results})
+    except Exception as exc:
+        return jsonify({"results": [], "error": f"Search temporarily unavailable: {exc}"}), 502
+
+@app.route("/stock/<path:symbol>")
+def stock_page(symbol):
+    symbol = symbol.strip().upper()
+    try:
+        ticker = yf.Ticker(symbol)
+        history = ticker.history(period="1y", interval="1d", auto_adjust=False)
+        info = {}
+        try:
+            info = ticker.get_info() or {}
+        except Exception:
+            pass
+        if history is None or history.empty:
+            return render_template("stock.html", unavailable=True, symbol=symbol, stock=None), 404
+        latest = history.iloc[-1]
+        previous = history.iloc[-2] if len(history) > 1 else latest
+        price = float(latest["Close"])
+        prev_close = float(previous["Close"])
+        change = price - prev_close
+        change_pct = (change / prev_close * 100) if prev_close else 0
+        name = info.get("longName") or info.get("shortName") or symbol
+        stock = {
+            "symbol": symbol,
+            "name": name,
+            "exchange": info.get("fullExchangeName") or info.get("exchange") or "",
+            "currency": info.get("currency") or ("INR" if symbol.endswith((".NS", ".BO")) else "USD"),
+            "price": price,
+            "change": change,
+            "change_pct": change_pct,
+            "open": float(latest["Open"]) if pd.notna(latest["Open"]) else None,
+            "high": float(latest["High"]) if pd.notna(latest["High"]) else None,
+            "low": float(latest["Low"]) if pd.notna(latest["Low"]) else None,
+            "volume": int(latest["Volume"]) if pd.notna(latest["Volume"]) else 0,
+            "previous_close": prev_close,
+            "market_cap": info.get("marketCap"),
+            "sector": info.get("sector") or "",
+            "industry": info.get("industry") or "",
+            "summary": info.get("longBusinessSummary") or "",
+            "website": info.get("website") or "",
+            "timestamp": latest.name.strftime("%d %b %Y")
+        }
+        tv_symbol = symbol
+        if symbol.endswith(".NS"):
+            tv_symbol = "NSE:" + symbol[:-3]
+        elif symbol.endswith(".BO"):
+            tv_symbol = "BSE:" + symbol[:-3]
+        return render_template("stock.html", unavailable=False, symbol=symbol, stock=stock, tv_symbol=tv_symbol)
+    except Exception as exc:
+        return render_template("stock.html", unavailable=True, symbol=symbol, stock=None, error=str(exc)), 200
+
 
 if __name__ == "__main__":
     # Initial fetch before serving, then background refresh every 30 seconds.

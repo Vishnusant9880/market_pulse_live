@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ stock.name if stock else symbol }} · MarketPulse</title>
+<style>
+:root{--bg:#080d17;--panel:#101827;--line:#1e2a3d;--txt:#e8eef8;--muted:#8b9ab0;--green:#22c98a;--red:#ff657a;--blue:#82aaff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px system-ui,Segoe UI,sans-serif}
+header{padding:18px 4vw;background:#0b1220;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+a{color:var(--blue);text-decoration:none}.brand{font-size:21px;font-weight:850;color:var(--txt)}.brand span{color:var(--green)}
+main{max-width:1250px;margin:auto;padding:28px 4vw 50px}.muted{color:var(--muted)}.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:18px}
+.topline{display:flex;justify-content:space-between;align-items:start;gap:15px}.eyebrow{color:var(--green);font-size:11px;font-weight:750;letter-spacing:1px}
+h1{font-size:30px;margin:6px 0}.price{font-size:34px;font-weight:850;margin:16px 0 3px}.up{color:var(--green)}.down{color:var(--red)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}.metric{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:14px}.metric span{display:block;color:var(--muted);font-size:11px;margin-bottom:7px}.metric b{font-size:16px}
+.chart{height:500px;overflow:hidden;border-radius:10px;background:#0b1220}.chart iframe{width:100%;height:100%;border:0}
+.section{margin:24px 0 12px}.section h2{font-size:17px}.summary{color:#b8c4d6;line-height:1.7;max-width:950px}
+@media(max-width:700px){main{padding:20px 14px}.metrics{grid-template-columns:repeat(2,1fr)}.topline{display:block}.chart{height:390px}h1{font-size:25px}}
+</style></head><body>
+<header><a class="brand" href="/">Market<span>Pulse</span></a><a href="/">← Back to markets</a></header>
+<main>
+{% if unavailable %}
+ <div class="card"><div class="eyebrow">STOCK LOOKUP</div><h1>{{ symbol }}</h1><p class="muted">We couldn't retrieve data for this symbol right now. Check the ticker spelling or try again later.</p><a href="/">Return to MarketPulse</a>{% if error %}<p class="muted">{{ error }}</p>{% endif %}</div>
+{% else %}
+ <div class="topline"><div><div class="eyebrow">STOCK OVERVIEW · {{ stock.exchange }}</div><h1>{{ stock.name }}</h1><div class="muted">{{ stock.symbol }} · {{ stock.sector }}{% if stock.industry %} · {{ stock.industry }}{% endif %}</div></div><div class="muted">Data date: {{ stock.timestamp }}</div></div>
+ <div class="card" style="margin-top:18px"><div class="muted">Latest available price · {{ stock.currency }}</div><div class="price">{{ "{:,.2f}".format(stock.price) }}</div><div class="{{ 'up' if stock.change_pct >= 0 else 'down' }}">{{ "%+.2f"|format(stock.change) }} ({{ "%+.2f"|format(stock.change_pct) }}%) vs previous available session</div></div>
+ <div class="metrics">
+  <div class="metric"><span>PREVIOUS CLOSE</span><b>{{ "{:,.2f}".format(stock.previous_close) }}</b></div>
+  <div class="metric"><span>OPEN</span><b>{{ "{:,.2f}".format(stock.open) if stock.open is not none else "—" }}</b></div>
+  <div class="metric"><span>DAY HIGH</span><b>{{ "{:,.2f}".format(stock.high) if stock.high is not none else "—" }}</b></div>
+  <div class="metric"><span>DAY LOW</span><b>{{ "{:,.2f}".format(stock.low) if stock.low is not none else "—" }}</b></div>
+  <div class="metric"><span>VOLUME</span><b>{{ "{:,}".format(stock.volume) }}</b></div>
+  <div class="metric"><span>MARKET CAP</span><b>{{ "{:,.0f}".format(stock.market_cap) if stock.market_cap else "—" }}</b></div>
+ </div>
+ <div class="section"><h2>Price chart</h2><div class="muted">Interactive chart · choose timeframe and indicators</div></div>
+ <div class="card" style="padding:8px"><div class="chart"><iframe src="https://s.tradingview.com/widgetembed/?symbol={{ tv_symbol|urlencode }}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=0b1220&theme=dark&style=1&timezone=Asia%2FKolkata&withdateranges=1&hideideas=1&locale=en" loading="lazy"></iframe></div></div>
+ {% if stock.summary %}<div class="section"><h2>About {{ stock.name }}</h2><p class="summary">{{ stock.summary }}</p>{% if stock.website %}<a href="{{ stock.website }}" target="_blank" rel="noopener">Company website ↗</a>{% endif %}</div>{% endif %}
+{% endif %}
+</main></body></html>
