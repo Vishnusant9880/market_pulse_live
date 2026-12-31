@@ -11,7 +11,7 @@
    pip install -r requirements.txt
    python app.py
    ```
-5. Open http://127.0.0.1:5000 in Chrome.
+5. Open [http://127.0.0.1:5000](https://marketpulse-live-l2m9.onrender.com/) in Chrome.
 
 ## What it does
 - Fetches a watchlist of NSE stocks and major indices through `yfinance`.
