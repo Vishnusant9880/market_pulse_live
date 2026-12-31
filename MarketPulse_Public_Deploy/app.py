@@ -186,6 +186,26 @@ def stock_page(symbol):
             "industry": info.get("industry") or "",
             "summary": info.get("longBusinessSummary") or "",
             "website": info.get("website") or "",
+            # Yahoo Finance fundamentals are supplementary and may be missing for some tickers.
+            "fundamentals": {
+                "trailing_pe": info.get("trailingPE"),
+                "forward_pe": info.get("forwardPE"),
+                "price_to_book": info.get("priceToBook"),
+                "eps": info.get("trailingEps"),
+                "roe": info.get("returnOnEquity"),
+                "roa": info.get("returnOnAssets"),
+                "debt_equity": info.get("debtToEquity"),
+                "revenue_growth": info.get("revenueGrowth"),
+                "earnings_growth": info.get("earningsGrowth"),
+                "profit_margin": info.get("profitMargins"),
+                "operating_margin": info.get("operatingMargins"),
+                "gross_margin": info.get("grossMargins"),
+                "dividend_yield": info.get("dividendYield"),
+                "free_cash_flow": info.get("freeCashflow"),
+                "total_cash": info.get("totalCash"),
+                "total_debt": info.get("totalDebt"),
+                "shares_outstanding": info.get("sharesOutstanding")
+            },
             "timestamp": latest.name.strftime("%d %b %Y")
         }
         tv_symbol = symbol
