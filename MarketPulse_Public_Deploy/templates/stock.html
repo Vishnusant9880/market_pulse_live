@@ -12,6 +12,17 @@ h1{font-size:30px;margin:6px 0}.price{font-size:34px;font-weight:850;margin:16px
 .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}.metric{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:14px}.metric span{display:block;color:var(--muted);font-size:11px;margin-bottom:7px}.metric b{font-size:16px}
 .chart{height:500px;overflow:hidden;border-radius:10px;background:#0b1220}.chart iframe{width:100%;height:100%;border:0}
 .section{margin:24px 0 12px}.section h2{font-size:17px}.summary{color:#b8c4d6;line-height:1.7;max-width:950px}
+.fund-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+.fund{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.fund span{display:block;color:var(--muted);font-size:11px;margin-bottom:7px}.fund b{font-size:16px;overflow-wrap:anywhere}
+.valuation{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.field label{display:block;color:var(--muted);font-size:11px;margin-bottom:6px}
+.field input{width:100%;background:#080d17;border:1px solid var(--line);border-radius:8px;padding:11px;color:var(--txt);font:inherit}
+.result{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:12px}
+.result strong{font-size:25px;display:block;margin:6px 0}.note{font-size:12px;color:var(--muted);line-height:1.55}
+@media(max-width:900px){.fund-grid{grid-template-columns:repeat(2,1fr)}.valuation{grid-template-columns:1fr}}
+@media(max-width:480px){.fund-grid{grid-template-columns:repeat(2,1fr)}.form-grid{grid-template-columns:1fr}}
 @media(max-width:700px){main{padding:20px 14px}.metrics{grid-template-columns:repeat(2,1fr)}.topline{display:block}.chart{height:390px}h1{font-size:25px}}
 </style></head><body>
 <header><a class="brand" href="/">Market<span>Pulse</span></a><a href="/">← Back to markets</a></header>
@@ -29,8 +40,87 @@ h1{font-size:30px;margin:6px 0}.price{font-size:34px;font-weight:850;margin:16px
   <div class="metric"><span>VOLUME</span><b>{{ "{:,}".format(stock.volume) }}</b></div>
   <div class="metric"><span>MARKET CAP</span><b>{{ "{:,.0f}".format(stock.market_cap) if stock.market_cap else "—" }}</b></div>
  </div>
+
+ <div class="section"><h2>Fundamental analysis</h2><div class="muted">Key reported company metrics · values may be unavailable for some symbols</div></div>
+ <div class="fund-grid">
+  <div class="fund"><span>TRAILING P/E</span><b>{{ "%.2f"|format(stock.fundamentals.trailing_pe) if stock.fundamentals.trailing_pe is not none else "—" }}</b></div>
+  <div class="fund"><span>FORWARD P/E</span><b>{{ "%.2f"|format(stock.fundamentals.forward_pe) if stock.fundamentals.forward_pe is not none else "—" }}</b></div>
+  <div class="fund"><span>PRICE / BOOK</span><b>{{ "%.2f"|format(stock.fundamentals.price_to_book) if stock.fundamentals.price_to_book is not none else "—" }}</b></div>
+  <div class="fund"><span>EPS · {{ stock.currency }}</span><b>{{ "%.2f"|format(stock.fundamentals.eps) if stock.fundamentals.eps is not none else "—" }}</b></div>
+  <div class="fund"><span>RETURN ON EQUITY</span><b>{{ "%.1f%%"|format(stock.fundamentals.roe * 100) if stock.fundamentals.roe is not none else "—" }}</b></div>
+  <div class="fund"><span>RETURN ON ASSETS</span><b>{{ "%.1f%%"|format(stock.fundamentals.roa * 100) if stock.fundamentals.roa is not none else "—" }}</b></div>
+  <div class="fund"><span>DEBT / EQUITY</span><b>{{ "%.1f"|format(stock.fundamentals.debt_equity) if stock.fundamentals.debt_equity is not none else "—" }}</b></div>
+  <div class="fund"><span>REVENUE GROWTH</span><b>{{ "%.1f%%"|format(stock.fundamentals.revenue_growth * 100) if stock.fundamentals.revenue_growth is not none else "—" }}</b></div>
+  <div class="fund"><span>EARNINGS GROWTH</span><b>{{ "%.1f%%"|format(stock.fundamentals.earnings_growth * 100) if stock.fundamentals.earnings_growth is not none else "—" }}</b></div>
+  <div class="fund"><span>PROFIT MARGIN</span><b>{{ "%.1f%%"|format(stock.fundamentals.profit_margin * 100) if stock.fundamentals.profit_margin is not none else "—" }}</b></div>
+  <div class="fund"><span>OPERATING MARGIN</span><b>{{ "%.1f%%"|format(stock.fundamentals.operating_margin * 100) if stock.fundamentals.operating_margin is not none else "—" }}</b></div>
+  <div class="fund"><span>DIVIDEND YIELD</span><b>{{ "%.2f%%"|format(stock.fundamentals.dividend_yield * 100) if stock.fundamentals.dividend_yield is not none else "—" }}</b></div>
+ </div>
+
+ <div class="section"><h2>DCF intrinsic value calculator</h2><div class="muted">Edit the assumptions to model a possible valuation. This is an estimate, not a price target.</div></div>
+ <div class="card valuation">
+  <div>
+   <div class="form-grid">
+    <div class="field"><label for="fcf">BASE FREE CASH FLOW ({{ stock.currency }})</label><input id="fcf" type="number" min="0" step="any" value="{{ stock.fundamentals.free_cash_flow if stock.fundamentals.free_cash_flow is not none else '' }}" placeholder="Enter annual FCF"></div>
+    <div class="field"><label for="shares">SHARES OUTSTANDING</label><input id="shares" type="number" min="1" step="any" value="{{ stock.fundamentals.shares_outstanding if stock.fundamentals.shares_outstanding is not none else '' }}" placeholder="Enter shares"></div>
+    <div class="field"><label for="growth">FCF GROWTH RATE (%)</label><input id="growth" type="number" step="0.1" value="8"></div>
+    <div class="field"><label for="discount">DISCOUNT RATE (%)</label><input id="discount" type="number" min="0.1" step="0.1" value="12"></div>
+    <div class="field"><label for="terminal">TERMINAL GROWTH (%)</label><input id="terminal" type="number" step="0.1" value="3"></div>
+    <div class="field"><label for="years">PROJECTION YEARS</label><input id="years" type="number" min="1" max="10" step="1" value="5"></div>
+    <div class="field"><label for="debt">TOTAL DEBT ({{ stock.currency }})</label><input id="debt" type="number" min="0" step="any" value="{{ stock.fundamentals.total_debt if stock.fundamentals.total_debt is not none else 0 }}"></div>
+    <div class="field"><label for="cash">CASH & EQUIVALENTS ({{ stock.currency }})</label><input id="cash" type="number" min="0" step="any" value="{{ stock.fundamentals.total_cash if stock.fundamentals.total_cash is not none else 0 }}"></div>
+   </div>
+   <p class="note">DCF uses projected free cash flow, a terminal value, and net debt. Change the assumptions to test different scenarios. The result is sensitive to growth and discount-rate assumptions.</p>
+   <button type="button" onclick="calculateDCF()" style="border:0;border-radius:8px;padding:11px 16px;background:#22c98a;color:#07111d;font-weight:800;cursor:pointer">Calculate intrinsic value</button>
+  </div>
+  <div>
+   <div class="result"><span class="muted">ESTIMATED INTRINSIC VALUE PER SHARE</span><strong id="intrinsic">—</strong><span id="valuation-status" class="muted">Enter or verify the assumptions, then calculate.</span></div>
+   <div class="fund-grid" style="grid-template-columns:1fr 1fr">
+    <div class="fund"><span>CURRENT PRICE</span><b>{{ stock.currency }} {{ "{:,.2f}".format(stock.price) }}</b></div>
+    <div class="fund"><span>MARGIN OF SAFETY</span><b id="mos">—</b></div>
+   </div>
+   <p class="note" id="dcf-detail">If free cash flow or shares outstanding are unavailable, enter them manually. Banks and financial institutions are often better assessed using bank-specific valuation methods rather than a standard FCF DCF.</p>
+  </div>
+ </div>
+
  <div class="section"><h2>Price chart</h2><div class="muted">Interactive chart · choose timeframe and indicators</div></div>
  <div class="card" style="padding:8px"><div class="chart"><iframe src="https://s.tradingview.com/widgetembed/?symbol={{ tv_symbol|urlencode }}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=0b1220&theme=dark&style=1&timezone=Asia%2FKolkata&withdateranges=1&hideideas=1&locale=en" loading="lazy"></iframe></div></div>
  {% if stock.summary %}<div class="section"><h2>About {{ stock.name }}</h2><p class="summary">{{ stock.summary }}</p>{% if stock.website %}<a href="{{ stock.website }}" target="_blank" rel="noopener">Company website ↗</a>{% endif %}</div>{% endif %}
 {% endif %}
-</main></body></html>
+</main>
+<script>
+const currentPrice = {{ stock.price|tojson }};
+const currency = {{ stock.currency|tojson }};
+function calculateDCF(){
+  const num = id => Number(document.getElementById(id).value);
+  const fcf=num("fcf"), shares=num("shares"), growth=num("growth")/100;
+  const discount=num("discount")/100, terminal=num("terminal")/100;
+  const years=Math.round(num("years")), debt=num("debt"), cash=num("cash");
+  const output=document.getElementById("intrinsic");
+  const status=document.getElementById("valuation-status");
+  const mosEl=document.getElementById("mos");
+  if(!(fcf>0) || !(shares>0) || !(discount>0) || years<1 || years>10 || !Number.isFinite(growth) || !Number.isFinite(terminal) || discount<=terminal){
+    output.textContent="—"; status.textContent="Enter valid FCF and share count. Discount rate must exceed terminal growth."; mosEl.textContent="—"; return;
+  }
+  let pv=0, projected=fcf;
+  for(let year=1;year<=years;year++){
+    projected *= (1+growth);
+    pv += projected / Math.pow(1+discount,year);
+  }
+  const terminalValue=projected*(1+terminal)/(discount-terminal);
+  pv += terminalValue/Math.pow(1+discount,years);
+  const equityValue=pv-debt+cash;
+  const valuePerShare=equityValue/shares;
+  if(!Number.isFinite(valuePerShare) || valuePerShare<=0){
+    output.textContent="Not meaningful"; status.textContent="These assumptions produce a non-positive equity value."; mosEl.textContent="—"; return;
+  }
+  const margin=(valuePerShare-currentPrice)/valuePerShare*100;
+  output.textContent=currency+" "+valuePerShare.toLocaleString(undefined,{maximumFractionDigits:2});
+  mosEl.textContent=margin.toFixed(1)+"%";
+  status.textContent=valuePerShare>=currentPrice ? "Modelled value is above the latest available market price." : "Modelled value is below the latest available market price.";
+  status.className=margin>=0?"up":"down";
+  document.getElementById("dcf-detail").textContent="Modelled equity value: "+currency+" "+equityValue.toLocaleString(undefined,{maximumFractionDigits:0})+". Margin of safety compares this estimate with the latest available quote. This is a scenario calculation, not investment advice.";
+}
+if(document.getElementById("fcf") && document.getElementById("fcf").value && document.getElementById("shares").value){calculateDCF();}
+</script>
+</body></html>
